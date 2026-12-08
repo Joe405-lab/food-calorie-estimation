@@ -1,0 +1,12 @@
+* text=auto
+
+# keep binaries intact
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.pth  binary
+
+# notebook is text, but don't normalise line endings inside it
+*.ipynb -text
+*.md    text
+*.py    text
