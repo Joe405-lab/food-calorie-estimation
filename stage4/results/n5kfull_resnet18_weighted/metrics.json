@@ -1,0 +1,66 @@
+{
+  "dataset": "nutrition5k",
+  "model": "resnet18",
+  "loss": "weighted",
+  "args": {
+    "dataset": "nutrition5k",
+    "data_root": "D:\\n5k_subset_full",
+    "imagery": "overhead",
+    "model": "resnet18",
+    "loss": "weighted",
+    "bins": 8,
+    "out_dir": "runs\\n5kfull_resnet18_weighted",
+    "epochs": 10,
+    "batch_size": 32,
+    "workers": 0,
+    "img_size": 224,
+    "lr_head": 0.001,
+    "lr_finetune": 0.0001,
+    "weight_decay": 0.0001,
+    "dropout": 0.3,
+    "seed": 42,
+    "test_size": 0.15,
+    "val_frac": 0.1765,
+    "label_norm": "auto",
+    "limit": 0,
+    "smoke": false,
+    "inspect": false,
+    "device": "auto",
+    "no_amp": false,
+    "no_pretrained": false
+  },
+  "device": "cpu",
+  "label_norm": {
+    "mode": "standard",
+    "mean": 278.6878697514954,
+    "std": 203.07652271805273
+  },
+  "split": {
+    "train": 1839,
+    "val": 395,
+    "test": 395
+  },
+  "best_checkpoint": "stage2-layer4/ep8",
+  "best_val_mae": 82.22732877847854,
+  "mean_baseline": {
+    "mae": 155.83413447801848,
+    "rmse": 198.37250618760604,
+    "mse": 39351.651211151795,
+    "r2": -4.843876152671456e-05,
+    "mape": 123.04046425961094,
+    "n": 395
+  },
+  "category_oracle": null,
+  "test": {
+    "mae": 89.68040210821798,
+    "rmse": 115.24331747286834,
+    "mse": 13281.02222215232,
+    "r2": 0.662487719583754,
+    "mape": 54.156680679094414,
+    "n": 395
+  },
+  "train_seconds": 633.0163185596466,
+  "torch": "2.12.1+cpu",
+  "cuda": null,
+  "gpu": null
+}

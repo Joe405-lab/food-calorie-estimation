@@ -1,0 +1,66 @@
+{
+  "dataset": "nutrition5k",
+  "model": "simplecnn",
+  "loss": "mse",
+  "args": {
+    "dataset": "nutrition5k",
+    "data_root": "D:\\n5k_subset_1000",
+    "imagery": "overhead",
+    "model": "simplecnn",
+    "loss": "mse",
+    "bins": 8,
+    "out_dir": "runs\\n5k_simplecnn",
+    "epochs": 10,
+    "batch_size": 32,
+    "workers": 0,
+    "img_size": 224,
+    "lr_head": 0.001,
+    "lr_finetune": 0.0001,
+    "weight_decay": 0.0001,
+    "dropout": 0.3,
+    "seed": 42,
+    "test_size": 0.15,
+    "val_frac": 0.1765,
+    "label_norm": "auto",
+    "limit": 0,
+    "smoke": false,
+    "inspect": false,
+    "device": "auto",
+    "no_amp": false,
+    "no_pretrained": false
+  },
+  "device": "cpu",
+  "label_norm": {
+    "mode": "standard",
+    "mean": 280.57266205293274,
+    "std": 195.77904109079535
+  },
+  "split": {
+    "train": 699,
+    "val": 151,
+    "test": 150
+  },
+  "best_checkpoint": "simplecnn/ep9",
+  "best_val_mae": 113.65312800886667,
+  "mean_baseline": {
+    "mae": 165.63850155725322,
+    "rmse": 208.18694417762995,
+    "mse": 43341.803726019614,
+    "r2": -0.0019139188448327182,
+    "mape": 134.73523323372805,
+    "n": 150
+  },
+  "category_oracle": null,
+  "test": {
+    "mae": 128.31906578454428,
+    "rmse": 169.06188472623487,
+    "mse": 28581.920867186727,
+    "r2": 0.3392839733856212,
+    "mape": 94.394628607056,
+    "n": 150
+  },
+  "train_seconds": 151.87400150299072,
+  "torch": "2.12.1+cpu",
+  "cuda": null,
+  "gpu": null
+}

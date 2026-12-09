@@ -74,12 +74,26 @@ dataset where portion size genuinely varies (see Section 5 of Report 3).
 ├── food_calorie_estimator.ipynb   # full pipeline + training + evaluation, run top to bottom
 ├── requirements.txt
 ├── scripts/
-│   └── download_data.py           # fetches ECUST-FD into data/ecustfd
+│   ├── download_data.py           # fetches ECUST-FD into data/ecustfd
+│   └── prepare_nutrition5k.py     # builds a laptop-sized Nutrition5k subset (next step)
+├── docs/
+│   ├── nutrition5k_subset.md      # how and why the Nutrition5k subset is reduced
+│   └── results_nutrition5k.md     # three-model comparison, loss ablation, data-scaling
 ├── figures/
 │   └── pred_vs_true.png           # produced by the notebook
 └── reports/
     └── Project_Report_3_Food_Calorie_Estimator.pdf
 ```
+
+## Next step — moving to a dataset with real portion variation
+
+Report 3 concludes that 20.90 is the ceiling of ECUST-FD, not of the model, so the follow-up switches
+to **Nutrition5k** (plated cafeteria dishes, per-dish weight and calories measured rather than
+looked up). Its full archive is 181.4 GB, which does not fit on a student laptop: `scripts/prepare_nutrition5k.py`
+keeps only the overhead RGB frames and the metadata (dropping video, depth and the second viewpoint —
+none of the training examples are lost) and optionally draws a calorie-stratified subset of dishes.
+See `docs/nutrition5k_subset.md` for the reduction strategy, the split rule (`dish_id` as the group
+key) and the verified funnel numbers.
 
 ## How to run
 

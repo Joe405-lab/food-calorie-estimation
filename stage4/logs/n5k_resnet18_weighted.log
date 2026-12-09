@@ -1,0 +1,38 @@
+=== nutrition5k / resnet18 / seed 42 ===
+[data] metadata: dish_metadata.csv -> 1000 rows
+[data] images: D:\n5k_subset_1000\imagery\overhead
+[data] matched 1000/1000 dishes to an image with a positive calorie label
+[data] Nutrition5k subset: 1000 images | calories 276.0 ± 196.0 | mass 243.3 g
+[split] train 699 | val 151 | test 150 | group overlap 0
+[env] device cpu | amp False | torch 2.12.1+cpu
+[label] normalisation 'standard' (mean 280.57, std 195.78)
+[loss] weighted over 8 bins | weights [0.57, 0.66, 0.78, 1.22, 2.34, 3.3, 4.0, 4.0]
+[stage1-head] epoch 1/10 | train mse(scaled) 1.5269 | val MAE 126.80 | val RMSE 155.92 | val R2 0.274 | 11.0s  * best
+[stage1-head] epoch 2/10 | train mse(scaled) 1.0879 | val MAE 125.97 | val RMSE 152.42 | val R2 0.306 | 10.8s  * best
+[stage1-head] epoch 3/10 | train mse(scaled) 0.8714 | val MAE 126.48 | val RMSE 152.78 | val R2 0.303 | 10.8s
+[stage1-head] epoch 4/10 | train mse(scaled) 0.8104 | val MAE 140.29 | val RMSE 167.03 | val R2 0.167 | 10.8s
+[stage1-head] epoch 5/10 | train mse(scaled) 0.7962 | val MAE 111.78 | val RMSE 138.53 | val R2 0.427 | 10.6s  * best
+[stage1-head] epoch 6/10 | train mse(scaled) 0.7194 | val MAE 120.96 | val RMSE 146.72 | val R2 0.357 | 10.8s
+[stage1-head] epoch 7/10 | train mse(scaled) 0.6866 | val MAE 129.14 | val RMSE 156.26 | val R2 0.271 | 10.7s
+[stage1-head] epoch 8/10 | train mse(scaled) 0.6612 | val MAE 105.60 | val RMSE 133.82 | val R2 0.465 | 10.7s  * best
+[stage1-head] epoch 9/10 | train mse(scaled) 0.6680 | val MAE 116.18 | val RMSE 141.41 | val R2 0.403 | 10.9s
+[stage1-head] epoch 10/10 | train mse(scaled) 0.5853 | val MAE 119.97 | val RMSE 146.07 | val R2 0.363 | 10.9s
+[stage2-layer4] epoch 1/10 | train mse(scaled) 0.9254 | val MAE 109.90 | val RMSE 139.17 | val R2 0.421 | 13.7s  * best
+[stage2-layer4] epoch 2/10 | train mse(scaled) 0.7166 | val MAE 103.73 | val RMSE 132.16 | val R2 0.478 | 13.4s  * best
+[stage2-layer4] epoch 3/10 | train mse(scaled) 0.6174 | val MAE 89.24 | val RMSE 118.05 | val R2 0.584 | 13.8s  * best
+[stage2-layer4] epoch 4/10 | train mse(scaled) 0.4697 | val MAE 94.58 | val RMSE 121.49 | val R2 0.559 | 14.0s
+[stage2-layer4] epoch 5/10 | train mse(scaled) 0.5374 | val MAE 105.53 | val RMSE 134.66 | val R2 0.458 | 14.6s
+[stage2-layer4] epoch 6/10 | train mse(scaled) 0.4915 | val MAE 119.67 | val RMSE 145.44 | val R2 0.368 | 13.8s
+[stage2-layer4] epoch 7/10 | train mse(scaled) 0.3960 | val MAE 84.34 | val RMSE 111.22 | val R2 0.630 | 13.8s  * best
+[stage2-layer4] epoch 8/10 | train mse(scaled) 0.4404 | val MAE 81.83 | val RMSE 110.00 | val R2 0.639 | 14.3s  * best
+[stage2-layer4] epoch 9/10 | train mse(scaled) 0.2909 | val MAE 82.77 | val RMSE 109.57 | val R2 0.641 | 13.6s
+[stage2-layer4] epoch 10/10 | train mse(scaled) 0.3501 | val MAE 87.30 | val RMSE 110.44 | val R2 0.636 | 13.8s
+
+==============================================================
+best checkpoint : stage2-layer4/ep8 (val MAE 81.83)
+mean baseline   : MAE 165.64 | RMSE 208.19
+resnet18        : MAE 85.25 | RMSE 120.73 | R2 0.663 | MAPE 49.5% | n=150
+training time   : 4.1 min
+==============================================================
+
+artifacts written to C:\Users\Lenovo\Doubao\chats\2026-11-22\new-chat\server\food-calorie-server\runs\n5k_resnet18_weighted
