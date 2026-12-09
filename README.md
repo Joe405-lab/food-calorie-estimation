@@ -1,20 +1,27 @@
-# Food Calorie Estimator — ECUST-FD
+# Food Calorie Estimator — from ECUST-FD to Nutrition5k
 
-Course project for **Machine Learning** (ECUST). Given a single RGB photo of a plate of food,
-predict its total energy in kcal. Cleaned data, leak-free splitting, a from-scratch CNN baseline,
-and a two-stage fine-tuned ResNet18.
+Course project for **Machine Learning** (ECUST). Given a single RGB photo of a plate of food, predict
+its total energy in kcal. Framed as **regression, not classification**: two plates of the same dish
+differ in portion size, so the class label is not the quantity of interest.
+
+The repository covers two stages of the same question:
+
+- **Stage 3 — ECUST-FD.** Cleaned data, leak-free splitting, a from-scratch CNN, a two-stage
+  fine-tuned ResNet18, and a diagnostic that showed why this dataset cannot go further.
+- **Stage 4 — Nutrition5k.** The same protocol re-run on a dataset where portion size genuinely
+  varies: three models compared under identical conditions, plus a loss ablation and a data-scaling
+  comparison. All runs on a laptop CPU, no GPU.
 
 Group 9 · 2026
 
+Reports: [`reports/Project_Report_3_Food_Calorie_Estimator.pdf`](reports/Project_Report_3_Food_Calorie_Estimator.pdf) ·
+[`reports/Project_Report_4_Food_Calorie_Estimator.pdf`](reports/Project_Report_4_Food_Calorie_Estimator.pdf)
+
 ---
 
-## Task
+## Stage 3 — ECUST-FD
 
-Image → calories (a **regression** task, not classification). The dataset ships the real weight and
-energy of every photographed portion, obtained by weighing each item and using a coin in the image as
-a physical scale reference.
-
-## Dataset — ECUST-FD
+### Dataset
 
 | | |
 |---|---|
@@ -26,7 +33,7 @@ a physical scale reference.
 
 Downloaded with `huggingface_hub` from `ai5labsOfficial/ecustfd` (see `scripts/download_data.py`).
 
-## Results (test split, n = 533)
+### Results (test split, n = 533)
 
 | Model | Test MAE | Test RMSE | R² |
 |---|---|---|---|
@@ -38,7 +45,7 @@ Downloaded with `huggingface_hub` from `ai5labsOfficial/ecustfd` (see `scripts/d
 ResNet18 also reaches MAPE 20.0 %. It cuts MAE by 60 % against the baseline; the from-scratch CNN
 does not beat the mean predictor at all (its RMSE is worse).
 
-## Pipeline
+### Pipeline
 
 1. **Merge annotations with portions using a joint key.** Mixed-food images carry several objects under
    one `object_id`, so a single-key merge inflates 3086 rows into 3302. Merging on `(object_id, name)`
@@ -56,7 +63,7 @@ does not beat the mean predictor at all (its RMSE is worse).
    regression head only; Stage 2 unfreezes `layer4` plus the head at a 10× lower learning rate.
    Checkpoints are selected by validation MAE.
 
-## Main finding
+### Main finding
 
 The category-mean oracle — which is told the true food type and only predicts that type's mean calories,
 ignoring portion size — scores MAE 20.71. ResNet18 scores 20.90, i.e. it sits on that ceiling.
@@ -64,38 +71,164 @@ Predictions also collapse onto ~12 discrete calorie levels.
 
 So the model has fully exploited the *identity* of the food but learns nothing about *portion size*:
 every `object_id` has a single fixed weight and energy, and the only physical size cue (the coin) was
-discarded during cleaning. **20.90 is the ceiling of this dataset, not of the model.** The next step is a
-dataset where portion size genuinely varies (see Section 5 of Report 3).
+discarded during cleaning. **20.90 is the ceiling of this dataset, not of the model.**
+
+---
+
+## Stage 4 — Nutrition5k
+
+### Why move
+
+Nutrition5k plates cafeteria dishes whose weight and energy were measured rather than looked up, so the
+same dish appears at several portion sizes. If the Stage 3 diagnosis is right, a model should now be able
+to beat the mean predictor and separate itself from the category-mean oracle. If it cannot, the problem
+was the model after all.
+
+### Data reduction
+
+The full archive is **181.4 GB** (video, depth, two viewpoints) and does not fit on a student laptop.
+Only the overhead RGB frame of each dish is kept — ~3490 images, ~1.5 GB, **no training example lost** —
+fetched with a resumable, depth-excluding `gsutil rsync`:
+
+```bash
+gsutil -m rsync -r -x ".*depth.*" \
+  gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead data/nutrition5k/images
+```
+
+The metadata is then cleaned and joined with the frames. Verified funnel:
+
+| Step | Dishes left |
+|---|---|
+| `dish_metadata_cafe1.csv` + `cafe2.csv` | 5006 |
+| calorie label in 30–1500 kcal | 4141 |
+| mass in 30–1200 g | 3984 |
+| density in 0.2–2.5 kcal/g | 3641 |
+| has a matching overhead frame | **2629** |
+
+Cleaning collapses the label spread from mean 223.98 / std 312.58 / max 9485.82 to mean 244.72 /
+std 193.85 / max 1324.08. Two traps worth knowing: the CSV files have **no header row and ragged rows**
+(a dish with many ingredients carries ~190 fields), so `pandas.read_csv` fails and `header=0` would
+promote the first dish to column names — `scripts/prepare_nutrition5k.py` parses with the `csv` module
+and keeps the first six fields; the 7th is `ingr_1_id`, not `num_ingrs`. And **every row of
+`cafe2` has `total_calories = 0.000000`**, so all 238 of them are removed by the calorie rule — the
+usable pool is `cafe1` only.
+
+### Splits and subsets
+
+Rows are split by **`dish_id`**, never by row; the code asserts zero group overlap. Two subsets are used:
+
+- **`--n 1000 --bins 8`** — main comparison set. Proportional allocation over 8 calorie quantile bins
+  (125 dishes each) keeps the label distribution close to the full set (mean 276.0 vs 278.3 kcal).
+  Splits: 699 / 151 / 150.
+- **`--n 9999`** — the script early-exits and keeps all 2629 dishes in their natural distribution.
+  Splits: 1839 / 395 / 395.
+
+### Models and protocol
+
+Three models, one protocol: MSE on z-scored labels, Adam, batch 32, dropout 0.3, seed 42,
+ReduceLROnPlateau, and **one selection rule for everyone** — the epoch with the lowest validation MAE.
+
+- **SimpleCNN** — three convolution blocks, global average pooling, one linear output (from-scratch control).
+- **ResNet18** — ImageNet-pretrained, two-stage: frozen backbone + head at 1e-3, then `layer4` + head at 1e-4.
+- **ViT-B/16** — ImageNet-pretrained, two-stage: frozen backbone + head, then the last encoder block +
+  final LayerNorm at 1e-4.
+
+`timm` weights were unreachable on the target network (`huggingface.co:443` blocked), so the ViT is
+torchvision's `vit_b_16` with a `Dropout + Linear(768, 1)` head.
+
+### Results
+
+Main comparison, 1000-dish stratified subset (test n = 150):
+
+| Model | Test MAE | Test RMSE | R² | MAPE | Train time (CPU) |
+|---|---|---|---|---|---|
+| Mean baseline | 165.64 | 208.19 | — | — | — |
+| SimpleCNN (from scratch) | 128.32 | 169.06 | 0.339 | 94.4 % | 2.5 min |
+| **ResNet18, two-stage** | **85.67** | **127.89** | **0.622** | **37.9 %** | 3.9 min |
+| ViT-B/16, two-stage | 93.51 | 130.17 | 0.608 | 52.6 % | 20.7 min |
+
+ResNet18 cuts MAE by **48.3 %** against the baseline and by **33.2 %** against the from-scratch CNN.
+ViT-B/16 ends 8.2 MAE behind while taking 5.3× longer.
+
+Where the two-stage schedule pays off:
+
+| Validation MAE | ResNet18 | ViT-B/16 |
+|---|---|---|
+| stage 1, frozen backbone | 93.68 | 83.90 |
+| stage 2, last block released | 75.02 | 83.17 |
+| gain from fine-tuning | −18.66 | −0.73 |
+
+The ViT has the stronger frozen representation but gains almost nothing from fine-tuning, and its test
+score gets worse — with 699 training images an 86 M-parameter network has already memorised the training
+set by the end of stage 1.
+
+Loss ablation on the full 2629-dish set (test n = 395):
+
+| Model | Test MAE | Test RMSE | R² | MAPE |
+|---|---|---|---|---|
+| ResNet18, plain MSE | **72.62** | **100.90** | **0.741** | **38.5 %** |
+| ResNet18, bin-weighted MSE | 89.68 | 115.24 | 0.662 | 54.2 % |
+
+Weighting costs 23.5 % MAE. The weights are inverse-frequency over **equal-width** calorie bins,
+square-root tempered and clipped to [0.25, 4.0], yielding `[0.55, 0.67, 0.81, 1.26, 2.23, 3.20, 4.00, 4.00]`
+on this set. The mechanism is a mismatch between objective and metric: evaluation is an *unweighted* mean
+MAE, while the loss pushes 1078 low-calorie dishes down to weight 0.55.
+
+> An earlier implementation binned by **quantile**, which is equipopulated by construction — every
+> weight came out as 1.00 and the option was a silent no-op. `stage4/results/n5k_resnet18_weighted/`
+> is that superseded run, kept only as a record; its log shows the unit weights. It is not used in any
+> table above.
+
+### Findings
+
+1. **The Stage 3 ceiling was the dataset's.** On ECUST-FD a from-scratch CNN could not beat the mean
+   predictor; here it beats it by 22.5 %. Portion information is present once the labels vary it.
+2. **More capacity is not a better model.** At ~700–1800 training images a convolutional prior beats
+   86 M parameters of ViT; the ViT belongs here as a frozen feature extractor, not a fine-tuning target.
+3. **More data still helps.** ResNet18 reaches 72.62 on the full 2629-dish set against 85.67 on the
+   1000-dish subset. The two figures come from different test sets, so this is indicative rather than a
+   controlled comparison — but it does not look like the saturation seen on ECUST-FD.
+4. **An objective has to agree with the metric.** See the ablation above.
+5. **Only within-dataset comparisons are legitimate.** ECUST-FD's 20.90 and Nutrition5k's 72.62 measure
+   different tasks; quoting them side by side as an improvement would be dishonest.
+
+Details: [`docs/nutrition5k_subset.md`](docs/nutrition5k_subset.md) (reduction and funnel) and
+[`docs/results_nutrition5k.md`](docs/results_nutrition5k.md) (full analysis and limitations).
+
+---
 
 ## Repository layout
 
 ```
 .
-├── food_calorie_estimator.ipynb   # full pipeline + training + evaluation, run top to bottom
+├── food_calorie_estimator.ipynb    # Stage 3 — ECUST-FD pipeline, run top to bottom
 ├── requirements.txt
-├── scripts/
-│   ├── download_data.py           # fetches ECUST-FD into data/ecustfd
-│   └── prepare_nutrition5k.py     # builds a laptop-sized Nutrition5k subset (next step)
-├── docs/
-│   ├── nutrition5k_subset.md      # how and why the Nutrition5k subset is reduced
-│   └── results_nutrition5k.md     # three-model comparison, loss ablation, data-scaling
 ├── figures/
-│   └── pred_vs_true.png           # produced by the notebook
+│   └── pred_vs_true.png            # produced by the notebook
+├── scripts/
+│   ├── download_data.py            # Stage 3 — fetch ECUST-FD into data/ecustfd
+│   └── prepare_nutrition5k.py      # Stage 4 — clean metadata, build the laptop-sized subset
+├── docs/
+│   ├── nutrition5k_subset.md       # Stage 4 — reduction strategy, funnel, known limitations
+│   └── results_nutrition5k.md      # Stage 4 — results, ablations, analysis
+├── stage4/                         # Stage 4 — the experiments
+│   ├── code/                       #   main.py, models.py, engine.py, datasets.py, ...
+│   ├── logs/                       #   full console log of every run
+│   └── results/<run>/              #   metrics.json, predictions.csv, pred_vs_true.png
 └── reports/
-    └── Project_Report_3_Food_Calorie_Estimator.pdf
+    ├── Project_Report_3_Food_Calorie_Estimator.pdf
+    └── Project_Report_4_Food_Calorie_Estimator.pdf
 ```
 
-## Next step — moving to a dataset with real portion variation
-
-Report 3 concludes that 20.90 is the ceiling of ECUST-FD, not of the model, so the follow-up switches
-to **Nutrition5k** (plated cafeteria dishes, per-dish weight and calories measured rather than
-looked up). Its full archive is 181.4 GB, which does not fit on a student laptop: `scripts/prepare_nutrition5k.py`
-keeps only the overhead RGB frames and the metadata (dropping video, depth and the second viewpoint —
-none of the training examples are lost) and optionally draws a calorie-stratified subset of dishes.
-See `docs/nutrition5k_subset.md` for the reduction strategy, the split rule (`dish_id` as the group
-key) and the verified funnel numbers.
+`stage4/results/` holds six runs: `n5k_simplecnn`, `n5k_resnet18`, `n5k_vit`,
+`n5k_resnet18_weighted` (superseded, see above), `n5kfull_resnet18`, `n5kfull_resnet18_weighted`.
+Each `metrics.json` records the complete argument set, the seed, the split sizes, the
+label-normalisation statistics and the winning checkpoint, so any row of any table can be replayed
+exactly. Weights (`*.pth`), the dataset and the image subsets are not committed.
 
 ## How to run
+
+### Stage 3 — ECUST-FD
 
 ```bash
 pip install -r requirements.txt      # Python 3.11
@@ -103,21 +236,44 @@ python scripts/download_data.py      # ~2978 images into data/ecustfd
 jupyter lab food_calorie_estimator.ipynb
 ```
 
-Then **run all cells top to bottom**. The notebook is self-contained and needs no GPU (~all runs were on
-CPU). If the dataset already lives elsewhere, point to it instead of downloading again:
+Then **run all cells top to bottom**. The notebook is self-contained and needs no GPU. If the dataset
+already lives elsewhere, point to it instead of downloading again:
 
 ```bash
 set ECUSTFD_DIR=D:\path\to\ecustfd      # Windows
 export ECUSTFD_DIR=/path/to/ecustfd     # Linux / macOS
 ```
 
-Training writes `best_simplecnn.pth` and `best_resnet18.pth`. These checkpoints are not committed; they
-are regenerated by running the notebook.
+### Stage 4 — Nutrition5k
+
+The metadata CSV files and the overhead frames come from the public
+`gs://nutrition5k_dataset/nutrition5k_dataset` bucket; the command above fetches only the RGB frames.
+Then:
+
+```bash
+pip install -r stage4/code/requirements.txt
+
+# clean metadata, join with images, draw the stratified 1000-dish subset
+python scripts/prepare_nutrition5k.py --meta-dir data/nutrition5k/metadata \
+  --image-dir data/nutrition5k/images --out-dir data/n5k_subset_1000 \
+  --n 1000 --bins 8 --resize 384
+
+# train (~4 min for ResNet18 on a laptop CPU)
+python stage4/code/main.py --dataset nutrition5k --data-root data/n5k_subset_1000 \
+  --model resnet18 --out-dir runs/n5k_resnet18 --workers 0
+```
+
+Add `--loss weighted`, `--model simplecnn` or `--model vit_b16` to reproduce another row of the tables.
 
 ## Reproducibility notes
 
 - All random seeds are fixed to 42 (`random`, `numpy`, `torch`).
 - Test metrics are always reported from the checkpoint with the best validation MAE, so all models are
   compared under the same selection rule.
-- The dataset download may fail behind a strict network with `WinError 10060`; in that case download the
+- **Use `--workers 0` on Windows.** Worker processes are spawned, not forked: three loaders × 4 workers
+  means 12 interpreters re-importing torch. One epoch of 24 images took 83.6 s with `--workers 4` and
+  0.9 s with `--workers 0`.
+- Everything reported here ran on CPU with torch 2.12.1+cpu; the only download needed is the ImageNet
+  checkpoint (~45 MB for ResNet18, ~330 MB for ViT-B/16) from `download.pytorch.org`.
+- The ECUST-FD download may fail behind a strict network with `WinError 10060`; in that case download the
   three CSV files plus the `images/` folder manually into `data/ecustfd`.
