@@ -12,7 +12,6 @@ The repository covers two stages of the same question:
   varies: three models compared under identical conditions, plus a loss ablation and a data-scaling
   comparison. All runs on a laptop CPU, no GPU.
 
-Group 9 · 2026
 
 Reports: [`reports/Project_Report_3_Food_Calorie_Estimator.pdf`](reports/Project_Report_3_Food_Calorie_Estimator.pdf) ·
 [`reports/Project_Report_4_Food_Calorie_Estimator.pdf`](reports/Project_Report_4_Food_Calorie_Estimator.pdf)
