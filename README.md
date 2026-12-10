@@ -202,7 +202,7 @@ Details: [`docs/nutrition5k_subset.md`](docs/nutrition5k_subset.md) (reduction a
 ```
 .
 ├── food_calorie_estimator.ipynb    # Stage 3 — ECUST-FD pipeline, run top to bottom
-├── requirements.txt
+├── requirements.txt                # Stage 3 — ECUST-FD deps (Stage 4: stage4/code/requirements.txt)
 ├── figures/
 │   └── pred_vs_true.png            # produced by the notebook
 ├── scripts/
