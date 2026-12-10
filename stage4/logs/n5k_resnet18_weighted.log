@@ -34,5 +34,3 @@ mean baseline   : MAE 165.64 | RMSE 208.19
 resnet18        : MAE 85.25 | RMSE 120.73 | R2 0.663 | MAPE 49.5% | n=150
 training time   : 4.1 min
 ==============================================================
-
-artifacts written to C:\Users\Lenovo\Doubao\chats\2026-11-22\new-chat\server\food-calorie-server\runs\n5k_resnet18_weighted
