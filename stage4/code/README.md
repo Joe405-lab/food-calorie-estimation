@@ -55,19 +55,25 @@ Expected layout — `annotations.csv`, `portions.csv`, `food_types.csv`, `images
 wget https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset.tar.gz
 
 # or only the parts you need
-gsutil -m cp -r gs://nutrition5k_dataset/nutrition5k_dataset/imagery/overhead /data/nutrition5k/
-gsutil -m cp gs://nutrition5k_dataset/nutrition5k_dataset/dish_metadata_cafe1.csv /data/nutrition5k/
-gsutil -m cp gs://nutrition5k_dataset/nutrition5k_dataset/dish_metadata_cafe2.csv /data/nutrition5k/
+gsutil -m cp -r gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead /data/nutrition5k/
+gsutil -m cp gs://nutrition5k_dataset/nutrition5k_dataset/dish_metadata_cafe1.csv /data/nutrition5k/metadata/
+gsutil -m cp gs://nutrition5k_dataset/nutrition5k_dataset/dish_metadata_cafe2.csv /data/nutrition5k/metadata/
 ```
 
-Check the layout before anything else, and tell it which image folder to use:
+`main.py` reads a **prepared** subset: a `dish_metadata.csv` **with a header**, plus one image per dish.
+The raw `cafe1` / `cafe2` files have no header row and ragged rows, and only
+`scripts/prepare_nutrition5k.py` parses them — so build the subset first (see the root README):
 
 ```bash
-python main.py --dataset nutrition5k --data-root /data/nutrition5k --inspect
+python scripts/prepare_nutrition5k.py --meta-dir /data/nutrition5k/metadata \
+    --image-dir /data/nutrition5k/realsense_overhead --out-dir /data/n5k_subset \
+    --n 1000 --bins 8 --resize 384
+python main.py --dataset nutrition5k --data-root /data/n5k_subset --inspect
 ```
 
 It prints how many dishes matched an image, the calorie distribution and whether mass labels
-are present. If the match count is 0, the image folder name is wrong — try `--imagery side_angles`.
+are present. If the match count is 0, point `--imagery` at the folder that actually holds the
+per-dish images.
 
 > Disk: the full archive is 181 GB but the overhead images plus two CSVs are a small fraction of
 > that. Download only what you need; do not fill the shared quota.
@@ -229,7 +235,7 @@ runs/n5k_resnet18/
   which makes every weight 1.0 and the option a silent no-op), and the weight is the *square root* of
   the inverse frequency, clipped to `[0.25, 4.0]` — plain inverse frequency gives the rarest bin a
   weight of ~125 on this subset, letting one plate set the gradient. On the 1000-dish subset the
-  weights run `0.56 0.66 0.80 1.24 2.33 3.10 4.00 4.00`. It changes the loss only — the head, the
+  weights run `0.57 0.66 0.78 1.22 2.34 3.30 4.00 4.00`. It changes the loss only — the head, the
   schedule and the selection rule stay identical, which keeps the comparison with plain MSE clean.
 - **ImageNet normalisation is mandatory.** It is baked into the transforms; feeding 0–1 pixels to the
   pretrained backbone was the single biggest bug in the original project (MAE 97.0 → 20.9).

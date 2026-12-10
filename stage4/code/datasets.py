@@ -159,7 +159,12 @@ def load_ecustfd(root: str) -> pd.DataFrame:
 # Nutrition5k
 # --------------------------------------------------------------------------- #
 def _find_metadata_csvs(root: str) -> list[str]:
-    """Any CSV in the root that carries a dish_id column (cafe1 / cafe2 / merged)."""
+    """Any CSV in the root that carries a `dish_id` **header** column.
+
+    This is the `dish_metadata.csv` written by `scripts/prepare_nutrition5k.py`. The raw
+    `dish_metadata_cafe1/2.csv` files ship without a header row and with ragged rows, so they are
+    deliberately not picked up here: run the prepare script first (it parses them with the csv module).
+    """
     found = []
     for p in sorted(glob.glob(os.path.join(root, "*.csv"))):
         try:

@@ -82,8 +82,12 @@ real metadata archive (5006 dishes):
   - mass <= 30                 147  -> 3987
   - mass > 1200                  3  -> 3984
   - kcal/g outside [0.2, 2.5]  343  -> 3641
-  - no matching image file     ...  ->  <=3490
+  - no matching image file    1012  -> 2629
 ```
+
+The last step is the real bottleneck: ~3 490 overhead RGB frames were downloaded, and 1 012 of the
+3 641 clean dishes have no frame among them, so the image join — not the calorie filter — sets the
+final pool of **2 629** dishes.
 
 The thresholds matter. Raw calories in the archive run from 0 to **9485 kcal**, mean 224, standard
 deviation **312** — the tail is wider than the mean, so a handful of catering trays would dominate a
@@ -122,9 +126,7 @@ check that the subset did not drift.
 ## 7. Verified behaviour
 
 Run against the **real** metadata archive (cafe1 + cafe2, 5006 dishes) the parse and the funnel come
-out exactly as quoted in §5, ending at 3641 usable rows before the image join. Only a handful of
-images had been downloaded at that point, so the image step stopped early — that is the expected
-behaviour of the join, not a bug.
+out exactly as quoted in §5, ending at 3641 usable rows before the image join.
 
 Stratified sampling itself was validated on a synthetic stand-in (701 metadata rows / 607 images,
 8 bins, `--n 150`):
@@ -134,8 +136,11 @@ Stratified sampling itself was validated on a synthetic stand-in (701 metadata r
 - mean 290.9 → 287.5 kcal, std 157.3 → 149.0;
 - 150 images written in 6.7 s.
 
-The end-to-end run on the full image set has not been done yet: the remaining step is downloading the
-3490 overhead RGB frames, which is a bandwidth job, not a code change.
+The end-to-end run was completed afterwards: the ~3 490 overhead RGB frames were downloaded (~1.5 GB),
+the join left **2 629** dishes, and `--n 1000 --bins 8` selected the stratified subset used for the
+Stage 4 experiments (699 / 151 / 150 train / val / test). The logs in `stage4/logs/` start with the
+line `[data] metadata: dish_metadata.csv -> 2629 rows`, so the two numbers can be checked against each
+other.
 
 ## 8. Suggested subset sizes
 

@@ -29,7 +29,7 @@ asserted to be zero.
 | ViT-B/16, two-stage | 93.51 | 130.17 | 0.608 | 52.6 % | 20.7 min |
 
 ResNet18 cuts MAE by 48.3 % against the mean baseline and by 33.2 % against SimpleCNN. ViT-B/16
-lands 8.2 MAE behind ResNet18 while taking 5.3× longer.
+lands 7.8 MAE behind ResNet18 while taking 5.3× longer.
 
 ## Experiment 2 — where the fine-tuning gain actually comes from
 
@@ -62,13 +62,18 @@ calorie bins, square-root tempered and clipped to [0.25, 4.0]:
 bin  low   high     n   weight
 0     30   192   1078   0.55
 1    192   354    732   0.67
-2    354   515    499   0.81
-3    515   677    208   1.26
-4    677   839     66   2.23
-5    839  1001     32   3.20
+2    354   515    499   0.80
+3    515   677    208   1.25
+4    677   839     66   2.34
+5    839  1001     32   3.23
 6   1001  1162      9   4.00
 7   1162  1324      5   4.00
 ```
+
+`n` counts all 2 629 usable dishes, but the weights are built from the 1 839 **training** rows
+(`engine.build_bin_weights(train["calories"])`), which is why the four sparsest bins come out at
+2.34 / 3.23 / 4.00 / 4.00 rather than the values a full-set count would give. The run prints this
+vector at start-up, so the table and the log can be checked against each other.
 
 | Model | Test MAE | Test RMSE | R² | MAPE |
 |---|---|---|---|---|
@@ -92,6 +97,12 @@ which looked like a null result. It was not: quantile bins are equipopulated by 
 weight came out as 1.00 and the option was a silent no-op. That is why the implementation now uses
 equal-width bins and prints the weights at the start of every run — a result that shows no change is
 otherwise indistinguishable from a feature that never switched on.
+
+The same ablation ran once on the 1 000-dish subset (`stage4/results/n5k_resnet18_weighted/`, from the
+equal-width code, so a genuine weighted run rather than the no-op): MAE 85.25 vs 85.67 and RMSE 120.73
+vs 127.89 against plain MSE. With 150 test dishes that is inside the noise, and it points the other
+way, which is exactly why the ablation is quoted on the full set — the subset run is kept as a record
+of the variance, not as evidence for or against weighting.
 
 ## Experiment 4 — how much does the data volume matter
 
@@ -117,9 +128,10 @@ argument that the remaining error is data-limited rather than capacity-limited.
 The absolute MAEs are **not** comparable: different plate sizes, different label construction, different
 difficulty. What is comparable is the internal structure of each result:
 
-- On ECUST-FD a from-scratch CNN could not beat the mean predictor at all, because every `object_id`
-  has one fixed weight — the label is a lookup of what the food is, and the only size cue (the coin)
-  was discarded. The dataset was exhausted at MAE 20.90.
+- On ECUST-FD a from-scratch CNN only matched the mean predictor (51.25 vs 51.82 MAE, but a worse
+  RMSE of 62.40 vs 61.79), because every `object_id` has one fixed weight — the label is a lookup of
+  what the food is, and the only size cue (the coin) was discarded. The dataset was exhausted at
+  MAE 20.90.
 - On Nutrition5k the same SimpleCNN beats the baseline by 22.5 %. Portion size really does vary, so
   even a three-layer convolutional net extracts information the ECUST-FD labels did not contain.
 

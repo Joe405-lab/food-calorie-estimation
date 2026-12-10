@@ -1,8 +1,10 @@
 # Food Calorie Estimator — from ECUST-FD to Nutrition5k
 
-Course project for **Machine Learning** (ECUST). Given a single RGB photo of a plate of food, predict
+Course project for **CS 1675 Introduction to Machine Learning** (Fall 2026). Given a single RGB photo of a plate of food, predict
 its total energy in kcal. Framed as **regression, not classification**: two plates of the same dish
 differ in portion size, so the class label is not the quantity of interest.
+
+**Repository:** <https://github.com/Joe405-lab/food-calorie-estimation>
 
 The repository covers two stages of the same question:
 
@@ -41,8 +43,9 @@ Downloaded with `huggingface_hub` from `ai5labsOfficial/ecustfd` (see `scripts/d
 | Category-mean oracle (diagnostic) | 20.71 | 33.65 | — |
 | **ResNet18, two-stage** | **20.90** | **31.56** | **0.739** |
 
-ResNet18 also reaches MAPE 20.0 %. It cuts MAE by 60 % against the baseline; the from-scratch CNN
-does not beat the mean predictor at all (its RMSE is worse).
+ResNet18 also reaches MAPE 20.0 %. It cuts MAE by 60 % against the baseline. The from-scratch CNN
+only just matches the mean predictor — its MAE is 1 % lower (51.25 vs 51.82) while its RMSE is
+worse (62.40 vs 61.79) — so it learns nothing usable about calories.
 
 ### Pipeline
 
@@ -147,7 +150,7 @@ Main comparison, 1000-dish stratified subset (test n = 150):
 | ViT-B/16, two-stage | 93.51 | 130.17 | 0.608 | 52.6 % | 20.7 min |
 
 ResNet18 cuts MAE by **48.3 %** against the baseline and by **33.2 %** against the from-scratch CNN.
-ViT-B/16 ends 8.2 MAE behind while taking 5.3× longer.
+ViT-B/16 ends 7.8 MAE behind while taking 5.3× longer.
 
 Where the two-stage schedule pays off:
 
@@ -169,19 +172,24 @@ Loss ablation on the full 2629-dish set (test n = 395):
 | ResNet18, bin-weighted MSE | 89.68 | 115.24 | 0.662 | 54.2 % |
 
 Weighting costs 23.5 % MAE. The weights are inverse-frequency over **equal-width** calorie bins,
-square-root tempered and clipped to [0.25, 4.0], yielding `[0.55, 0.67, 0.81, 1.26, 2.23, 3.20, 4.00, 4.00]`
-on this set. The mechanism is a mismatch between objective and metric: evaluation is an *unweighted* mean
-MAE, while the loss pushes 1078 low-calorie dishes down to weight 0.55.
+square-root tempered and clipped to [0.25, 4.0]. They are computed on the 1 839 training rows (not on
+the whole set), which is why the run prints `[0.55, 0.67, 0.80, 1.25, 2.34, 3.23, 4.00, 4.00]`. The
+mechanism is a mismatch between objective and metric: evaluation is an *unweighted* mean MAE, while the
+loss pushes the 1 078 low-calorie dishes down to weight 0.55.
 
-> An earlier implementation binned by **quantile**, which is equipopulated by construction — every
-> weight came out as 1.00 and the option was a silent no-op. `stage4/results/n5k_resnet18_weighted/`
-> is that superseded run, kept only as a record; its log shows the unit weights. It is not used in any
-> table above.
+The first implementation binned by **quantile**, which is equipopulated by construction — every weight
+came out as 1.00 and the option was a silent no-op (two otherwise identical runs 0.03 MAE apart). The
+equal-width version is what every committed run uses. The same ablation was also run on the 1 000-dish
+subset (`stage4/results/n5k_resnet18_weighted/`): there it is a real weighted run, not a no-op, but it
+lands at MAE 85.25 vs 85.67 and RMSE 120.73 vs 127.89 against plain MSE — a 150-dish test set cannot
+resolve a difference that small, so the table above quotes the full set, where the degradation is
+unambiguous. Treat the subset run as noise, not as evidence either way.
 
 ### Findings
 
-1. **The Stage 3 ceiling was the dataset's.** On ECUST-FD a from-scratch CNN could not beat the mean
-   predictor; here it beats it by 22.5 %. Portion information is present once the labels vary it.
+1. **The Stage 3 ceiling was the dataset's.** On ECUST-FD a from-scratch CNN only matched the mean
+   predictor (51.25 vs 51.82 MAE, worse RMSE); here it beats it by 22.5 %. Portion information is
+   present once the labels vary it.
 2. **More capacity is not a better model.** At ~700–1800 training images a convolutional prior beats
    86 M parameters of ViT; the ViT belongs here as a frozen feature extractor, not a fine-tuning target.
 3. **More data still helps.** ResNet18 reaches 72.62 on the full 2629-dish set against 85.67 on the
@@ -203,7 +211,7 @@ Details: [`docs/nutrition5k_subset.md`](docs/nutrition5k_subset.md) (reduction a
 ├── food_calorie_estimator.ipynb    # Stage 3 — ECUST-FD pipeline, run top to bottom
 ├── requirements.txt                # Stage 3 — ECUST-FD deps (Stage 4: stage4/code/requirements.txt)
 ├── figures/
-│   └── pred_vs_true.png            # produced by the notebook
+│   └── pred_vs_true.png            # ResNet18 predictions on the ECUST-FD test split
 ├── scripts/
 │   ├── download_data.py            # Stage 3 — fetch ECUST-FD into data/ecustfd
 │   └── prepare_nutrition5k.py      # Stage 4 — clean metadata, build the laptop-sized subset
@@ -215,12 +223,15 @@ Details: [`docs/nutrition5k_subset.md`](docs/nutrition5k_subset.md) (reduction a
 │   ├── logs/                       #   full console log of every run
 │   └── results/<run>/              #   metrics.json, predictions.csv, pred_vs_true.png
 └── reports/
+    ├── Project Proposal_ Food Calorie Estimator.docx
+    ├── Project Report 2_ Food Calorie Estimator.docx
     ├── Project_Report_3_Food_Calorie_Estimator.pdf
     └── Project_Report_4_Food_Calorie_Estimator.pdf
 ```
 
 `stage4/results/` holds six runs: `n5k_simplecnn`, `n5k_resnet18`, `n5k_vit`,
-`n5k_resnet18_weighted` (superseded, see above), `n5kfull_resnet18`, `n5kfull_resnet18_weighted`.
+`n5k_resnet18_weighted` (subset weighted run, see the loss ablation above), `n5kfull_resnet18`,
+`n5kfull_resnet18_weighted`.
 Each `metrics.json` records the complete argument set, the seed, the split sizes, the
 label-normalisation statistics and the winning checkpoint, so any row of any table can be replayed
 exactly. Weights (`*.pth`), the dataset and the image subsets are not committed.

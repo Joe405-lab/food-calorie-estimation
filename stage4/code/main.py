@@ -9,12 +9,13 @@ Reproduce the reported ECUST-FD numbers:
     python main.py --dataset ecustfd --data-root /data/ecustfd --model resnet18 \
         --epochs 10 --out-dir runs/ecustfd_resnet18
 
-Nutrition5k on a GPU server:
-    python main.py --dataset nutrition5k --data-root /data/nutrition5k --model resnet18 \
+Nutrition5k on a GPU server (data-root = the subset built by scripts/prepare_nutrition5k.py,
+which provides dish_metadata.csv with a header plus one image per dish):
+    python main.py --dataset nutrition5k --data-root /data/n5k_subset --model resnet18 \
         --epochs 10 --batch-size 64 --workers 8 --out-dir runs/n5k_resnet18
 
 Inspect a dataset layout without training:
-    python main.py --dataset nutrition5k --data-root /data/nutrition5k --inspect
+    python main.py --dataset nutrition5k --data-root /data/n5k_subset --inspect
 """
 import argparse
 import os
